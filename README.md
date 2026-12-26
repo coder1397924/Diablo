@@ -1,24 +1,216 @@
-# DIABLO 🔥
-### A Hybrid AI Desktop Assistant (Online + Offline Mode)
+# DIABLO 2.0 🌌
 
-![Status](https://img.shields.io/badge/status-stable-green)
-![License](https://img.shields.io/badge/license-MIT-blue)
-![Python](https://img.shields.io/badge/python-3.10+-blue)
+### A Hybrid AI Desktop Assistant — Cloud Intelligence Meets Local Control
 
-DIABLO is a powerful, privacy-focused desktop assistant that combines **cloud intelligence** (Groq) with **local offline capabilities** (Ollama). It features native tool execution, vision analysis, and a sleek dark-themed UI.
+DIABLO is a Python-based desktop AI assistant built with PyQt6. It combines Groq-powered cloud intelligence with local Ollama models, screenshot-based vision, file context, command execution and a customizable floating HUD.
+
+Designed as a developer-focused desktop companion, DIABLO brings AI assistance closer to your everyday workflow.
+
+\<p align="center">
+&#x20; \<img src="docs/images/main-interface.png" alt="DIABLO 2.0 main desktop interface" width="850">
+\</p>
+
+\<p align="center">
+&#x20; \<strong>Online AI · Local AI · Vision · Developer Tools · Desktop HUD\</strong>
+\</p>
 
 ---
 
-## 🚀 Features
+## ✨ Features
 
-- ✅ **Hybrid Engine**: Seamlessly switches between Cloud (Groq) and Local (Ollama) models.
-- ✅ **Offline Mode**: Works without internet using local LLMs.
-- ✅ **Vision Support**: Analyze screenshots with `/see` command (Cloud).
-- ✅ **Code Execution**: Safe Python sandbox with `>>` command.
-- ✅ **System Control**: Execute shell commands with `>` command.
-- ✅ **File Context**: Attach files for AI analysis.
-- ✅ **Hotkeys**: Global hotkeys for instant access (`Alt+D`).
-- ✅ **Dark UI**: Developer-focused interface with syntax highlighting.
+- **Hybrid AI Engine:** Uses Groq for online conversations and Ollama for local model inference and fallback.
+- **Vision Analysis:** Capture your desktop and ask DIABLO to explain visible code, applications, errors and other screen content.
+- **Screenshot Previews:** View captured screenshots directly inside the conversation.
+- **Python Execution:** Execute Python snippets using the `>>` command.
+- **Shell Execution:** Run terminal commands using the `>` command.
+- **File Context:** Attach supported files and ask questions about their contents.
+- **Markdown Rendering:** Formatted headings, lists, tables and syntax-highlighted code blocks.
+- **Floating HUD:** Draggable and resizable desktop interface.
+- **Global Hotkeys:** Quickly reveal, hide or terminate the assistant.
+- **Conversation Memory:** Retains a limited conversation history between sessions.
+
+---
+
+## 🖥️ Interface Showcase
+
+### 1. Main Interface
+
+\<p align="center">
+&#x20; \<img src="docs/images/main-interface.png" alt="DIABLO main interface showing online Groq status and chat" width="850">
+\</p>
+
+The main HUD provides a compact desktop interface for interacting with DIABLO.
+
+It displays:
+
+- Current online/cloud status.
+- Active Groq text model.
+- Conversation area.
+- Message input.
+- Voice control interface element.
+- Console-copy and Notepad controls.
+
+The floating window can be moved and resized to fit your desktop workflow.
+
+### 2. Vision Analysis
+
+\<p align="center">
+&#x20; \<img src="docs/images/vision-analysis.png" alt="DIABLO analyzing a desktop screenshot using vision" width="850">
+\</p>
+
+DIABLO can capture your primary desktop and send the screenshot to a Groq vision model.
+
+Example:
+
+```text
+/see Explain this open file.
+```
+
+You can ask it to:
+
+- Explain visible Python code.
+- Identify folders and files in an editor.
+- Interpret visible terminal output.
+- Describe applications and other screen content.
+
+Captured screenshots are displayed as previews in the conversation alongside the corresponding request.
+
+**Note:** Vision analysis requires internet access, a valid Groq API key and a compatible vision model.
+
+### 3. Response Formatting
+
+\<p align="center">
+&#x20; \<img src="docs/images/response-formatting.png" alt="DIABLO rendering a formatted Python versus MicroPython comparison table" width="850">
+\</p>
+
+DIABLO supports Markdown-based response formatting, including:
+
+- Headings and paragraphs.
+- Ordered and unordered lists.
+- Markdown tables.
+- Code blocks.
+- Python and other language syntax highlighting.
+
+The interface uses a dark theme with custom styling.
+
+### 4. Command Execution
+
+\<p align="center">
+&#x20; \<img src="docs/images/command-execution.png" alt="DIABLO executing Python and terminal commands" width="850">
+\</p>
+
+DIABLO provides two command execution channels.
+
+| Prefix | Purpose                 | Example              |
+| ------ | ----------------------- | -------------------- |
+| `>`    | Execute a shell command | `> python --version` |
+| `>>`   | Execute Python code     | `>> print(2 + 2)`    |
+
+Examples:
+
+```text
+> python --version
+> ollama --version
+>> print("Hello World")
+>> print(sum([10, 20, 30]))
+```
+
+The output is displayed directly in the conversation.
+
+**Security note:** These features execute commands and Python code on your local computer. The Python subprocess has a timeout, but it is not a security-isolated sandbox. Only execute code and commands you understand and trust.
+
+### 5. File Context
+
+\<p align="center">
+&#x20; \<img src="docs/images/file-context.png" alt="DIABLO reading requirements.txt and explaining its contents" width="850">
+\</p>
+
+Attach a supported file using the attachment button and ask DIABLO questions about it.
+
+For example:
+
+```text
+Explain this file.
+```
+
+DIABLO can use the attached file's contents as additional context when generating its response.
+
+The file manager enforces workspace boundaries and a 500 KB file-size limit for supported text files. Supported file types depend on the file-reading implementation.
+
+---
+
+## 🧠 Architecture
+
+DIABLO uses a modular architecture that separates the desktop interface, AI engine, configuration, memory and system services.
+
+### Project Structure
+
+```text
+Diablo/
+│
+├── core/
+│   ├── config.py          # Environment and model configuration
+│   ├── engine.py          # Hybrid AI engine and response generation
+│   ├── dmm.py             # Decision-making and intent routing
+│   ├── memory.py          # Conversation history management
+│   ├── parser.py          # Markdown and syntax highlighting
+│   └── sandbox.py         # Python and shell execution
+│
+├── interface/
+│   ├── gui.py             # PyQt6 desktop HUD
+│   └── styles.py          # UI styling and visual components
+│
+├── services/
+│   ├── vision.py          # Desktop screenshot capture
+│   ├── file_manager.py    # File reading and context handling
+│   ├── live_tools.py      # Weather and web-search helpers
+│   └── system_tools.py    # Application and media controls
+│
+├── docs/
+│   └── images/            # README screenshots
+│
+├── main.py                # Application entry point
+├── requirements.txt       # Python dependencies
+├── .env.example           # Environment configuration template
+├── .gitignore
+└── README.md
+```
+
+### Important Modules
+
+| Module                     | Responsibility                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------- |
+| `main.py`                  | Loads environment configuration and starts the application.                     |
+| `core/config.py`           | Stores model IDs, API configuration, hotkeys and runtime settings.              |
+| `core/engine.py`           | Handles Groq requests, Ollama fallback, vision requests and response streaming. |
+| `core/dmm.py`              | Routes supported intents such as chat, search, weather and system actions.      |
+| `core/memory.py`           | Maintains conversation history using a local JSON file.                         |
+| `core/parser.py`           | Converts Markdown into HTML and applies syntax highlighting using Pygments.     |
+| `core/sandbox.py`          | Runs Python and shell commands in subprocesses.                                 |
+| `interface/gui.py`         | Manages the PyQt6 HUD, conversation rendering and background workers.           |
+| `interface/styles.py`      | Defines the application's visual theme.                                         |
+| `services/vision.py`       | Captures and preprocesses desktop screenshots.                                  |
+| `services/file_manager.py` | Reads supported local files within the workspace.                               |
+| `services/live_tools.py`   | Provides weather lookup and browser-based web search.                           |
+| `services/system_tools.py` | Handles supported application launching and media controls.                     |
+
+---
+
+## ⚙️ Technology Stack
+
+| Technology          | Usage                       |
+| ------------------- | --------------------------- |
+| Python              | Main programming language   |
+| PyQt6               | Desktop graphical interface |
+| Groq API            | Cloud AI inference          |
+| Ollama              | Local AI inference          |
+| OpenAI GPT-OSS 120B | Default cloud text model    |
+| Qwen 3.8 27B        | Default cloud vision model  |
+| Mistune             | Markdown parsing            |
+| Pygments            | Code syntax highlighting    |
+| HTTPX               | Asynchronous HTTP requests  |
+| Pillow              | Image processing support    |
+| PyPDF               | PDF processing support      |
 
 ---
 
@@ -132,6 +324,7 @@ GROQ_API_KEY=your_actual_api_key
 Keep your key private. Never commit it to a public repository or share it in screenshots.
 
 Official documentation:
+
 - [Groq Quickstart](https://console.groq.com/docs/quickstart)
 - [Groq API documentation](https://console.groq.com/docs/api-reference)
 
@@ -141,11 +334,11 @@ Official documentation:
 
 DIABLO keeps text and vision model configurations separate.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `GROQ_FAST_MODEL` | Normal online chat | `openai/gpt-oss-120b` |
-| `GROQ_VISION_MODEL` | Screenshot/image analysis | `qwen/qwen3.8-27b` |
-| `OLLAMA_DEFAULT_MODEL` | Local model | `llama3.2:3b` |
+| Variable               | Purpose                   | Default               |
+| ---------------------- | ------------------------- | --------------------- |
+| `GROQ_FAST_MODEL`      | Normal online chat        | `openai/gpt-oss-120b` |
+| `GROQ_VISION_MODEL`    | Screenshot/image analysis | `qwen/qwen3.8-27b`    |
+| `OLLAMA_DEFAULT_MODEL` | Local model               | `llama3.2:3b`         |
 
 ### How to check available Groq models
 
@@ -184,7 +377,7 @@ DIABLO can use Ollama for local inference and fallback when cloud requests fail.
 
 Download it from:
 
-https://ollama.com/
+[https://ollama.com/](https://ollama.com/)
 
 ### 2. Download a local model
 
@@ -198,46 +391,217 @@ ollama pull llama3.2:3b
 ollama serve
 ```
 
-### Usage Commands
-```bash
-Command	  Description	    Example
-hello	  Standard chat	    hello
->	      Shell command	    >dir
->>	      Python code	    >>print(2+2)
-/see	  Vision analysis	/see what's on my screen
-attach	  File context	    Click 📎 button
-'''
--Hotkeys
-1. Alt + D: Show/Hide Diablo HUD
-2. Win + Esc: Shutdown Diablo
-3. Esc: Hide HUD (when focused)
+Ollama normally exposes its local API at:
 
-### 🛠️ Building from Source
-
-To create a standalone executable:
-```bash
-pip install pyinstaller
-pyinstaller --clean --noconfirm --onefile --windowed --name Diablo --collect-all PyQt6 main.py
-```
-The executable will be in dist/Diablo.exe.
-
-### 📁 Project Structure
-```bash
-diablo/
-├── core/           # Engine, Memory, DMM, Config
-├── interface/      # GUI, Styles
-├── services/       # Tools, Vision, File Manager
-├── main.py         # Entry Point
-├── requirements.txt
-└── README.md
+```text
+http://localhost:11434
 ```
 
-### ⚠️ Important Notes
-- API Keys: Never commit your .env file to GitHub.
-- Ollama: Required for offline mode. Must be running locally.
-- Permissions: Run as Administrator if hotkeys fail on Windows.
+### 4. Configure DIABLO
 
-### Contributing
-Contributions are welcome! Please open an issue or submit a pull request.
+In `.env`:
 
-### Developed by Alok
+```env
+OLLAMA_DEFAULT_MODEL=llama3.2:3b
+OLLAMA_BASE_URL=http://localhost:11434/api/chat
+```
+
+### 5. Select operating mode
+
+Online/hybrid mode:
+
+```env
+FORCE_OFFLINE=false
+```
+
+Force local mode:
+
+```env
+FORCE_OFFLINE=true
+```
+
+**Note:** Local inference requires the Ollama server and configured model to be available on your computer. Vision analysis currently uses the Groq cloud route and requires internet access.
+
+---
+
+## 🎮 How to Use DIABLO
+
+### Normal AI chat
+
+Type your question directly into the input field.
+
+```text
+Hello Diablo
+```
+
+```text
+Explain the difference between Python and MicroPython.
+```
+
+### Vision analysis
+
+Use `/see` followed by your question.
+
+```text
+/see What is visible on my screen?
+```
+
+```text
+/see Explain the Python function open in VS Code.
+```
+
+DIABLO captures the primary desktop and sends it to the configured vision model.
+
+### Python execution
+
+Use the double-arrow prefix:
+
+```text
+>> print("Hello World")
+```
+
+```text
+>> print(sum([10, 20, 30]))
+```
+
+### Shell execution
+
+Use the single-arrow prefix:
+
+```text
+> python --version
+```
+
+```text
+> ollama --version
+```
+
+### File context
+
+1. Click the attachment button.
+2. Select a supported file.
+3. Enter a question about the file.
+4. DIABLO uses the file content as context for its response.
+
+### Weather and web search
+
+DIABLO's intent-routing system can recognize supported requests for weather and web search.
+
+Examples:
+
+```text
+What is the weather in Delhi?
+```
+
+```text
+Search for the latest Python release.
+```
+
+Weather lookup and web search require internet connectivity.
+
+### Desktop hotkeys
+
+| Shortcut    | Action                      |
+| ----------- | --------------------------- |
+| `Alt + D`   | Show or hide the DIABLO HUD |
+| `Win + Esc` | Shut down DIABLO            |
+| `Esc`       | Hide the HUD when focused   |
+
+Hotkey behaviour can depend on operating-system permissions and other applications using the same shortcuts.
+
+---
+
+## 🔐 Security and Privacy
+
+DIABLO interacts with local files, subprocesses and external AI services. Understand the following before using it:
+
+- **API keys:** Keep your `.env` file private. Never commit credentials.
+- **Cloud requests:** Text prompts and screenshots sent to Groq are transmitted to an external service.
+- **Vision:** Desktop screenshots may contain sensitive information. Review your screen before using `/see`.
+- **File access:** The file manager restricts reads to the configured workspace and enforces a 500 KB size ceiling for supported text files.
+- **Python execution:** Python snippets execute locally in a subprocess with a timeout. This is not an OS-level security sandbox.
+- **Shell execution:** Shell commands can change files and affect your computer. Run only commands you understand.
+- **Local mode:** Ollama performs inference locally, but other services that require the internet will not become available offline automatically.
+
+---
+
+## 🛠️ Troubleshooting
+
+### Groq API request fails
+
+Check:
+
+- Your API key is correct.
+- Your internet connection is working.
+- Your selected model ID is still available.
+- Your account has access to the model.
+- You have not exceeded the applicable rate limits.
+
+Review the model catalogue and deprecation page before replacing a model.
+
+### Vision returns a model-not-found error
+
+Check the exact value of:
+
+```env
+GROQ_VISION_MODEL=qwen/qwen3.8-27b
+```
+
+Verify that the model is currently available and supports image input.
+
+### DIABLO switches to Ollama unexpectedly
+
+Check:
+
+```env
+FORCE_OFFLINE=false
+```
+
+Also confirm that the Groq API key is loaded and that the selected cloud model is accessible.
+
+### Ollama connection fails
+
+Make sure Ollama is installed, running and has the configured model downloaded.
+
+```powershell
+ollama list
+```
+
+### Application does not start
+
+Activate the correct virtual environment and reinstall dependencies if necessary:
+
+```powershell
+pip install -r requirements.txt
+```
+
+---
+
+## 🔮 Future Improvements
+
+Potential areas for future development include:
+
+- Improved conversational response formatting.
+- Expanded vision capabilities.
+- More robust model configuration and availability checks.
+- Additional desktop automation tools.
+- Further UI and performance improvements.
+- Expanded file-format support.
+
+---
+
+## 👨‍💻 Author
+
+**Alok Kumar**
+
+GitHub: [@coder1397924](https://github.com/coder1397924)
+
+---
+
+## 📄 License
+
+See the repository's `LICENSE` file for licensing terms.
+
+---
+
+\<p align="center">   \<strong>DIABLO 2.0 — Your desktop. Your assistant. Your workflow.\</strong> \</p>
