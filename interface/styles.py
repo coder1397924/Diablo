@@ -41,7 +41,7 @@ def _generate_pygments_css() -> str:
                 padding: 4px 8px; }}
         h1, h2, h3 {{ color: #ffffff; font-weight: bold; }}
         a  {{ color: #4da6ff; text-decoration: none; }}
-        p  {{ margin: 6px 0; line-height: 1.6; }}
+        p  {{ margin: 4px 0; line-height: 1.3; }}
         strong {{ color: #ffffff; }}
         code {{ color: #f1fa8c; }}
     """
@@ -225,6 +225,37 @@ class Styles:
     # CODE HIGHLIGHT CSS (pre-computed, injected once per document)
     # =====================================================================
     CODE_HIGHLIGHT_CSS = CODE_HIGHLIGHT_CSS_BLOCK
+
+    # =====================================================================
+    # RESIZE GRIP & VISION PREVIEW DIALOG
+    # =====================================================================
+    SIZE_GRIP = f"""
+        QSizeGrip {{
+            background-color: transparent;
+            width: 16px;
+            height: 16px;
+            border-right: 2px solid #4a4a4e;
+            border-bottom: 2px solid #4a4a4e;
+            border-bottom-right-radius: 4px;
+        }}
+        QSizeGrip:hover {{
+            border-right: 2px solid {_RED_PRIMARY};
+            border-bottom: 2px solid {_RED_PRIMARY};
+        }}
+    """
+
+    VISION_PREVIEW_DIALOG = f"""
+        QDialog {{
+            background-color: rgba(14, 14, 16, 0.97);
+            border: 2px solid {_RED_DARK};
+            border-radius: 10px;
+        }}
+        QLabel {{
+            color: {_TEXT_MUTED};
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 11px;
+        }}
+    """
 
     # =====================================================================
     # DYNAMIC FRAME STYLE

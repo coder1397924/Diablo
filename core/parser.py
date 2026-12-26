@@ -1,6 +1,7 @@
 import html as html_escaper
 
 import mistune
+from mistune.plugins.table import table
 from pygments import highlight
 from pygments.lexers import get_lexer_by_name, TextLexer
 from pygments.formatters import HtmlFormatter
@@ -48,8 +49,10 @@ class HighlightRenderer(mistune.HTMLRenderer):
 
 
 # Instantiate global, optimized markdown compiler
-markdown_compiler = mistune.Markdown(renderer=HighlightRenderer())
-
+markdown_compiler = mistune.Markdown(
+    renderer=HighlightRenderer(),
+    plugins=[table]
+)
 
 def markdown_to_html(text: str) -> str:
     """
@@ -69,4 +72,31 @@ def markdown_to_html(text: str) -> str:
         raw_html = f"<pre>{html_escaper.escape(text)}</pre>"
 
     # Wrap with our custom styles matrix so PyQt UI displays it perfectly
-    return f"{Styles.CODE_HIGHLIGHT_CSS}<body>{raw_html}</body>"
+    table_css = """
+    <style>
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        th, td {
+            border: 1px solid #3a3a3c;
+            padding: 7px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background-color: #252529;
+            color: #ffffff;
+            font-weight: bold;
+        }
+
+        td {
+            color: #d0d0d0;
+        }
+    </style>
+    """
+
+    return f"{Styles.CODE_HIGHLIGHT_CSS}{table_css}<body>{raw_html}</body>"

@@ -1,11 +1,14 @@
 import sys
+import base64
 import asyncio
 import keyboard
 import urllib.request
-from PyQt6.QtCore import Qt, pyqtSignal, QObject, QThread, QTimer
+from PyQt6.QtCore import Qt, pyqtSignal, QObject, QThread, QTimer, QPoint, QUrl
+from PyQt6.QtGui import QImage, QPixmap, QTextDocument, QTextBlockFormat, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QTextEdit, QLabel, QPushButton, QCheckBox, QFileDialog
+    QLineEdit, QTextEdit, QLabel, QPushButton, QCheckBox, QFileDialog,
+    QSizeGrip, QDialog, QAbstractButton, QScrollBar
 )
 
 from core.config import Config
@@ -152,9 +155,115 @@ class StreamingWorker(QThread):
 
 
 # =====================================================================
+# CONVERSATION TEXT VIEW (IN-MEMORY VISION THUMBNAIL SUPPORT)
+# =====================================================================
+class ConversationTextView(QTextEdit):
+    """QTextEdit subclass that serves registered QImage thumbnails and emits click signals."""
+
+    image_clicked = pyqtSignal(str)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._image_resources: dict[str, QImage] = {}
+        self.viewport().setMouseTracking(True)
+
+    def register_image(self, resource_url: str, image: QImage):
+        self._image_resources[resource_url] = image
+
+    def setHtml(self, text: str):
+        super().setHtml(text)
+        # Prevent QTextDocument's p { line-height } from multiplying image height
+        doc = self.document()
+        block = doc.begin()
+        while block.isValid():
+            if "\ufffc" in block.text():
+                cursor = QTextCursor(block)
+                fmt = block.blockFormat()
+                fmt.setLineHeight(100.0, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+                fmt.setTopMargin(4)
+                fmt.setBottomMargin(4)
+                cursor.setBlockFormat(fmt)
+            block = block.next()
+
+    def loadResource(self, res_type: int, name: QUrl):
+        if res_type == QTextDocument.ResourceType.ImageResource:
+            key = name.toString()
+            if key in self._image_resources:
+                return self._image_resources[key]
+        return super().loadResource(res_type, name)
+
+    def mouseMoveEvent(self, event):
+        anchor = self.anchorAt(event.pos())
+        if anchor.startswith("vision://"):
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and not self.textCursor().hasSelection():
+            anchor = self.anchorAt(event.pos())
+            if anchor.startswith("vision://"):
+                self.image_clicked.emit(anchor)
+                return
+        super().mouseReleaseEvent(event)
+
+
+class VisionPreviewDialog(QDialog):
+    """Lightbox dialog for viewing a larger version of a captured vision screenshot."""
+
+    def __init__(self, pixmap: QPixmap, parent=None):
+        super().__init__(parent)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.Dialog
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setStyleSheet(Styles.VISION_PREVIEW_DIALOG)
+
+        screen = (parent.screen() if parent else None) or QApplication.primaryScreen()
+        avail = screen.availableGeometry()
+        max_w = int(avail.width() * 0.82)
+        max_h = int(avail.height() * 0.82)
+
+        scaled = pixmap.scaled(
+            max_w,
+            max_h,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 10)
+        layout.setSpacing(8)
+
+        img_label = QLabel()
+        img_label.setPixmap(scaled)
+        img_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(img_label)
+
+        hint = QLabel("Click anywhere or press Esc to close")
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(hint)
+
+        self.adjustSize()
+        self.move(
+            avail.left() + (avail.width() - self.width()) // 2,
+            avail.top() + (avail.height() - self.height()) // 2,
+        )
+
+    def mousePressEvent(self, event):
+        self.accept()
+
+
+# =====================================================================
 # MAIN HUD WINDOW
 # =====================================================================
 class DiabloHUD(QWidget):
+    _MAX_VISION_CACHE = 15
+    _THUMBNAIL_MAX_W = 380
+    _THUMBNAIL_MAX_H = 220
+
     def __init__(self):
         super().__init__()
         self.is_online_state = False
@@ -162,6 +271,10 @@ class DiabloHUD(QWidget):
         self.full_conversation_history = ""
         self.pending_file_context = ""
         self._render_pending = False   # Throttle flag for HTML re-render
+        self._is_dragging = False
+        self._drag_offset: QPoint | None = None
+        self._vision_counter = 0
+        self._vision_raw_bytes: dict[str, bytes] = {}
         self.init_ui()
         self.start_network_sentinel()
 
@@ -175,7 +288,8 @@ class DiabloHUD(QWidget):
             | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setFixedSize(720, 460)
+        self.setMinimumSize(520, 340)
+        self.resize(720, 460)
         self.center_on_screen()
 
         main_layout = QVBoxLayout()
@@ -189,8 +303,12 @@ class DiabloHUD(QWidget):
         container_layout.setContentsMargins(16, 16, 16, 16)
         container_layout.setSpacing(12)
 
-        # --- Telemetry Header ---
-        telemetry_layout = QHBoxLayout()
+        # --- Telemetry Header (Draggable Title Area) ---
+        self.header_bar = QWidget(self.container)
+        self.header_bar.setObjectName("HeaderBar")
+        self.header_bar.setCursor(Qt.CursorShape.OpenHandCursor)
+        telemetry_layout = QHBoxLayout(self.header_bar)
+        telemetry_layout.setContentsMargins(0, 0, 0, 0)
         self.telemetry_engine = QLabel("SYS: INITIALIZING INFRASTRUCTURE CORES...")
         self.telemetry_engine.setStyleSheet(
             "color: #aaaaaa; font-family: 'Consolas', monospace; font-size: 11px; font-weight: bold;"
@@ -203,12 +321,13 @@ class DiabloHUD(QWidget):
         self.voice_toggle.setStyleSheet(Styles.VOICE_CHECKBOX)
         self.voice_toggle.setToolTip("Voice input (not yet implemented)")
         self.voice_toggle.setEnabled(False)   # Honest: disable until implemented
+        self.voice_toggle.setCursor(Qt.CursorShape.ArrowCursor)
 
         telemetry_layout.addWidget(self.telemetry_engine)
         telemetry_layout.addWidget(self.telemetry_ping)
         telemetry_layout.addStretch()
         telemetry_layout.addWidget(self.voice_toggle)
-        container_layout.addLayout(telemetry_layout)
+        container_layout.addWidget(self.header_bar)
 
         # --- Input Row ---
         input_layout = QHBoxLayout()
@@ -235,15 +354,16 @@ class DiabloHUD(QWidget):
         container_layout.addLayout(input_layout)
 
         # --- Output Canvas ---
-        self.output_view = QTextEdit()
+        self.output_view = ConversationTextView()
         self.output_view.setReadOnly(True)
         self.output_view.setPlaceholderText(
             "System Active. Use Alt+D to show/hide the HUD layout pane..."
         )
         self.output_view.setStyleSheet(Styles.OUTPUT_VIEW)
+        self.output_view.image_clicked.connect(self.open_vision_preview)
         container_layout.addWidget(self.output_view)
 
-        # --- Footer Utilities ---
+        # --- Footer Utilities + Resize Grip ---
         utilities_layout = QHBoxLayout()
         self.btn_copy_code = QPushButton("COPY CONSOLE")
         self.btn_export_notepad = QPushButton("OPEN IN NOTEPAD")
@@ -257,10 +377,19 @@ class DiabloHUD(QWidget):
             "color: #555555; font-size: 11px; font-family: 'Segoe UI', sans-serif;"
         )
 
+        self.size_grip = QSizeGrip(self.container)
+        self.size_grip.setStyleSheet(Styles.SIZE_GRIP)
+        self.size_grip.setToolTip("Drag to resize HUD")
+
         utilities_layout.addWidget(self.btn_copy_code)
         utilities_layout.addWidget(self.btn_export_notepad)
         utilities_layout.addStretch()
         utilities_layout.addWidget(self.footer_hint)
+        utilities_layout.addWidget(
+            self.size_grip,
+            0,
+            Qt.AlignmentFlag.AlignBottom | Qt.AlignmentFlag.AlignRight,
+        )
         container_layout.addLayout(utilities_layout)
 
         main_layout.addWidget(self.container)
@@ -362,13 +491,73 @@ class DiabloHUD(QWidget):
             self.input_field.setFocus()
 
     # ------------------------------------------------------------------
-    # WINDOW MANAGEMENT
+    # WINDOW MANAGEMENT (DRAG, RESIZE & HOTKEY)
     # ------------------------------------------------------------------
     def center_on_screen(self):
-        screen = QApplication.primaryScreen().geometry()
-        x = (screen.width() - self.width()) // 2
-        y = (screen.height() - self.height()) // 2
+        screen = QApplication.primaryScreen().availableGeometry()
+        x = screen.left() + (screen.width() - self.width()) // 2
+        y = screen.top() + (screen.height() - self.height()) // 2
         self.move(x, y)
+
+    def _clamp_position_to_screen(self, pos: QPoint, ref_global: QPoint | None = None) -> QPoint:
+        screen = (
+            (QApplication.screenAt(ref_global) if ref_global else None)
+            or self.screen()
+            or QApplication.primaryScreen()
+        )
+        avail = screen.availableGeometry()
+        max_x = max(avail.left(), avail.right() - self.width() + 1)
+        max_y = max(avail.top(), avail.bottom() - self.height() + 1)
+        x = max(avail.left(), min(pos.x(), max_x))
+        y = max(avail.top(), min(pos.y(), max_y))
+        return QPoint(x, y)
+
+    def _is_interactive_child(self, widget: QWidget | None) -> bool:
+        while widget is not None and widget is not self:
+            if isinstance(
+                widget,
+                (QAbstractButton, QLineEdit, QTextEdit, QScrollBar, QSizeGrip),
+            ):
+                return True
+            widget = widget.parentWidget()
+        return False
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            local_pos = event.position().toPoint()
+            header_pos = self.header_bar.mapFrom(self, local_pos)
+            child = self.childAt(local_pos)
+            if self.header_bar.rect().contains(header_pos) and not self._is_interactive_child(child):
+                self._is_dragging = True
+                self._drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                self.header_bar.setCursor(Qt.CursorShape.ClosedHandCursor)
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._is_dragging and (event.buttons() & Qt.MouseButton.LeftButton) and self._drag_offset is not None:
+            global_pos = event.globalPosition().toPoint()
+            target = self._clamp_position_to_screen(global_pos - self._drag_offset, global_pos)
+            self.move(target)
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self._is_dragging:
+            self._is_dragging = False
+            self._drag_offset = None
+            self.header_bar.setCursor(Qt.CursorShape.OpenHandCursor)
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        clamped = self._clamp_position_to_screen(self.pos())
+        if clamped != self.pos():
+            self.move(clamped)
 
     def toggle_window(self):
         if self.isVisible():
@@ -384,6 +573,51 @@ class DiabloHUD(QWidget):
             self.hide()
         else:
             super().keyPressEvent(event)
+
+    # ------------------------------------------------------------------
+    # VISION THUMBNAIL REGISTRATION & PREVIEW
+    # ------------------------------------------------------------------
+    def _register_vision_thumbnail(self, b64_data: str) -> str | None:
+        """Decodes base64 JPEG once, registers a scaled QImage thumbnail, and caches raw bytes."""
+        if not b64_data:
+            return None
+        try:
+            raw_bytes = base64.b64decode(b64_data, validate=True)
+        except Exception:
+            return None
+
+        image = QImage.fromData(raw_bytes)
+        if image.isNull():
+            return None
+
+        thumbnail = image.scaled(
+            self._THUMBNAIL_MAX_W,
+            self._THUMBNAIL_MAX_H,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        self._vision_counter += 1
+        resource_url = f"vision://snap_{self._vision_counter}"
+        self.output_view.register_image(resource_url, thumbnail)
+
+        self._vision_raw_bytes[resource_url] = raw_bytes
+        if len(self._vision_raw_bytes) > self._MAX_VISION_CACHE:
+            oldest_key = next(iter(self._vision_raw_bytes))
+            self._vision_raw_bytes.pop(oldest_key, None)
+
+        return resource_url
+
+    def open_vision_preview(self, resource_url: str):
+        """Opens a larger preview dialog when the user clicks a vision thumbnail."""
+        raw_bytes = self._vision_raw_bytes.get(resource_url)
+        if not raw_bytes:
+            return
+        pixmap = QPixmap()
+        if not pixmap.loadFromData(raw_bytes) or pixmap.isNull():
+            return
+        dialog = VisionPreviewDialog(pixmap, self)
+        dialog.exec()
 
     # ------------------------------------------------------------------
     # INPUT HANDLING
@@ -422,9 +656,23 @@ class DiabloHUD(QWidget):
                     "Analyze this development workspace view screen space for issues or optimization logs."
                 )
 
+            resource_url = self._register_vision_thumbnail(vision_b64_payload)
+            if not resource_url:
+                self.full_conversation_history += (
+                    f"\n\n**USER — VISION SNAPSHOT**\n\n"
+                    f"*[⚠️ Screenshot capture failed or image data was invalid.]*\n\n"
+                    f"{prompt_cleaned}\n"
+                )
+                self._flush_render()
+                return
+
             self.full_conversation_history += (
-                f"\n\n**You 👤 [VISION SNAPSHOT]:** *{prompt_cleaned}*\n\n**Diablo 🌌:** "
+                f"\n\n**USER — VISION SNAPSHOT**\n\n"
+                f"[![Vision Snapshot]({resource_url})]({resource_url})\n\n"
+                f"{prompt_cleaned}\n\n"
+                f"**DIABLO:**\n\n"
             )
+            self._flush_render()
             text = prompt_cleaned
 
         # =====================================================================

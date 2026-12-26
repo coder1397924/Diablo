@@ -11,6 +11,11 @@ class Config:
         "llama-3.3-70b-versatile"
     ).strip()
 
+    GROQ_VISION_MODEL = os.environ.get(
+    "GROQ_VISION_MODEL",
+    "qwen/qwen3.8-27b"
+    ).strip()
+
     # ================================================================
     # LOCAL CORE ENGINE (OLLAMA)
     # ================================================================

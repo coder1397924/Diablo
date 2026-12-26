@@ -8,6 +8,11 @@ __pycache__/
 diablo_env/
 venv/
 .env
+diablo.env
+
+# Personal Data
+diablo_history.json
+diablo_history.json.*
 
 # Build Files
 build/

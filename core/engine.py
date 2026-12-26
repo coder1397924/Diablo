@@ -147,7 +147,7 @@ class DiabloEngine:
 
             try:
                 stream = await self.groq_client.chat.completions.create(
-                    model="meta-llama/llama-4-scout-17b-16e-instruct",
+                    model=Config.GROQ_VISION_MODEL,
                     messages=vision_messages,
                     stream=True,
                     temperature=0.2,
