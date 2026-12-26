@@ -6,13 +6,13 @@ DIABLO is a Python-based desktop AI assistant built with PyQt6. It combines Groq
 
 Designed as a developer-focused desktop companion, DIABLO brings AI assistance closer to your everyday workflow.
 
-\<p align="center">
-&#x20; \<img src="docs/images/main-interface.png" alt="DIABLO 2.0 main desktop interface" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/main-interface.png" alt="DIABLO 2.0 main desktop interface" width="850">
+</p>
 
-\<p align="center">
-&#x20; \<strong>Online AI · Local AI · Vision · Developer Tools · Desktop HUD\</strong>
-\</p>
+<p align="center">
+&#x20; <strong>Online AI · Local AI · Vision · Developer Tools · Desktop HUD</strong>
+</p>
 
 ---
 
@@ -35,9 +35,9 @@ Designed as a developer-focused desktop companion, DIABLO brings AI assistance c
 
 ### 1. Main Interface
 
-\<p align="center">
-&#x20; \<img src="docs/images/main-interface.png" alt="DIABLO main interface showing online Groq status and chat" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/main-interface.png" alt="DIABLO main interface showing online Groq status and chat" width="850">
+</p>
 
 The main HUD provides a compact desktop interface for interacting with DIABLO.
 
@@ -54,9 +54,9 @@ The floating window can be moved and resized to fit your desktop workflow.
 
 ### 2. Vision Analysis
 
-\<p align="center">
-&#x20; \<img src="docs/images/vision-analysis.png" alt="DIABLO analyzing a desktop screenshot using vision" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/vision-analysis.png" alt="DIABLO analyzing a desktop screenshot using vision" width="850">
+</p>
 
 DIABLO can capture your primary desktop and send the screenshot to a Groq vision model.
 
@@ -79,9 +79,9 @@ Captured screenshots are displayed as previews in the conversation alongside the
 
 ### 3. Response Formatting
 
-\<p align="center">
-&#x20; \<img src="docs/images/response-formatting.png" alt="DIABLO rendering a formatted Python versus MicroPython comparison table" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/response-formatting.png" alt="DIABLO rendering a formatted Python versus MicroPython comparison table" width="850">
+</p>
 
 DIABLO supports Markdown-based response formatting, including:
 
@@ -95,9 +95,9 @@ The interface uses a dark theme with custom styling.
 
 ### 4. Command Execution
 
-\<p align="center">
-&#x20; \<img src="docs/images/command-execution.png" alt="DIABLO executing Python and terminal commands" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/command-execution.png" alt="DIABLO executing Python and terminal commands" width="850">
+</p>
 
 DIABLO provides two command execution channels.
 
@@ -121,9 +121,9 @@ The output is displayed directly in the conversation.
 
 ### 5. File Context
 
-\<p align="center">
-&#x20; \<img src="docs/images/file-context.png" alt="DIABLO reading requirements.txt and explaining its contents" width="850">
-\</p>
+<p align="center">
+&#x20; <img src="docs/images/file-context.png" alt="DIABLO reading requirements.txt and explaining its contents" width="850">
+</p>
 
 Attach a supported file using the attachment button and ask DIABLO questions about it.
 
@@ -604,4 +604,4 @@ See the repository's `LICENSE` file for licensing terms.
 
 ---
 
-\<p align="center">   \<strong>DIABLO 2.0 — Your desktop. Your assistant. Your workflow.\</strong> \</p>
+<p align="center">   <strong>DIABLO 2.0 — Your desktop. Your assistant. Your workflow.</strong> </p>
